@@ -1,20 +1,27 @@
-<<<<<<< HEAD
-# openclaw-clone
+# Onyx CLI
 
-To install dependencies:
+Onyx is an experimental TypeScript command-line app with an interactive terminal menu. It runs with Bun.
 
-```bash
+## Install and open the CLI
+
+From the repository root:
+
+```sh
 bun install
+bun run index.ts --help
 ```
 
-To run:
+Use `--help` to list the available commands. To open the interactive menu:
 
-```bash
-bun run index.ts
+```sh
+bun run index.ts wakeup
 ```
 
-This project was created using `bun init` in bun v1.3.14. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.
-=======
-# Onyx-cli
-An easy-to-use CLI built to automate quick terminal operations.
->>>>>>> a07c69a7b46bd5c5e2fe800ba56cf6f8c644fc03
+## Project layout
+
+- `index.ts` registers the commands.
+- `tui/` contains the terminal interface.
+- `modes/` contains the interactive mode implementations.
+- `ai/` contains model configuration and client setup.
+
+Some interactive features use external providers and may require configuration. The commands above do not place any credentials in the repository. Keep tokens and API keys out of commits.
