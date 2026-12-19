@@ -1,7 +1,6 @@
 #!/usr/bin/env bun
 
 import { Command } from "commander";
-import { runwakeup } from "./tui/wakeup.ts";
 
 const program = new Command();
 
@@ -16,6 +15,7 @@ program
   .command("wakeup")
   .description("Wake up the Onyx CLI")
   .action(async () => {
+    const { runwakeup } = await import("./tui/wakeup.ts");
     await runwakeup();
   });
 
