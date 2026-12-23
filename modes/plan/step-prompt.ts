@@ -1,11 +1,13 @@
 import type { PlanStep } from './types.ts';
 
 export function stepPrompt(goal: string, step: PlanStep): string {
+  const description = step.description.trim();
+  const hints = (step.hints ?? []).map(hint => hint.trim()).filter(Boolean);
   return [
     `Goal: ${goal.trim()}`,
-    `Step: ${step.title}`,
-    step.description,
-    ...(step.hints?.length ? ['Hints:', ...step.hints.map(hint => `- ${hint}`)] : []),
+    `Step: ${step.title.trim()}`,
+    ...(description ? [description] : []),
+    ...(hints.length ? ['Hints:', ...hints.map(hint => `- ${hint}`)] : []),
     ...(step.complexity ? [`Estimated complexity: ${step.complexity}`] : []),
   ].join('\n');
 }
