@@ -1,11 +1,12 @@
 import { marked } from "marked";
 import { markedTerminal } from "marked-terminal";
+import { terminalWidth } from "./width.ts";
 
 let ready = false;
 
 function ensureMarked(): void {
   if (ready) return;
-  const w = Math.max(40, Math.min(process.stdout.columns || 80, 120));
+  const w = terminalWidth(process.stdout.columns);
   //   @ts-ignore
   marked.use(markedTerminal({ width: w, reflowText: true }, {}));
   ready = true;
