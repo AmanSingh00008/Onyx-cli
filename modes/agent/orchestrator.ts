@@ -8,6 +8,7 @@ import { stepCountIs, ToolLoopAgent } from "ai";
 import { getAgentModel } from "../../ai";
 import { renderTerminalMarkdown } from "../../tui/terminal-md.ts";
 import { runApprovalFlow } from "./approval.ts";
+import { safeToolLabel } from "./tool-label.ts";
 
 export async function runAgentMode() {
   console.log(chalk.bold("\n🤖 Agent Mode\n"));
@@ -38,11 +39,9 @@ export async function runAgentMode() {
     prompt: goal.trim(),
     onStepFinish: ({ toolCalls }) => {
       for (const tc of toolCalls) {
-        const preview = JSON.stringify(tc.input).slice(0, 160);
         console.log(
           chalk.green("  ✓"),
-          chalk.bold(String(tc.toolName)),
-          chalk.dim(preview + (preview.length >= 160 ? "..." : "")),
+          chalk.bold(safeToolLabel(tc.toolName)),
         );
       }
     },
