@@ -9,6 +9,7 @@ import { defaultAgentConfig } from "../agent/types.ts";
 import { renderTerminalMarkdown } from "../../tui/terminal-md.ts";
 import { runApprovalFlow } from "../agent/approval.ts";
 import { createWebTools } from "../plan/web-tools.ts";
+import { markdownFilename } from "./export.ts";
 
 
 function createAskTools(executor: ToolExecutor) {
@@ -117,17 +118,14 @@ export async function runAskMode() {
   const filename = await text({
     message:"Filename",
     initialValue:"ask.md",
-     validate: (v) => {
-      const s = (v ?? '').trim();
-      if (!s) return 'Required';
-      if (s.includes('..') || s.includes('/') || s.includes('\\')) return 'No paths';
-      if (!s.toLowerCase().endsWith('.md')) return 'Must end with .md';
+    validate: (v) => {
+      try { markdownFilename(v); } catch (error) { return error instanceof Error ? error.message : "Invalid filename"; }
     },
   })
 
   if(isCancel(filename)) return;
 
-  executor.createFile(filename , asMd(question , answer));
+  executor.createFile(markdownFilename(filename), asMd(question, answer));
   const ok = await runApprovalFlow(tracker);
   if(!ok) return executor.clearStaging();
 
