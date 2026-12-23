@@ -11,6 +11,7 @@ import { renderTerminalMarkdown } from "../../tui/terminal-md.ts";
 import { generatePlan } from "./planner.ts";
 import { printPlan, selectSteps } from "./selection.ts";
 import { stepPrompt } from "./step-prompt.ts";
+import { confirmedExecution } from "./confirmation.ts";
 import { createWebTools } from "./web-tools.ts";
 
 
@@ -33,6 +34,7 @@ export async function runPlanMode(): Promise<void> {
     message: `Execute ${selected.length} step(s)`,
     initialValue: true,
   });
+  if (!confirmedExecution(proceed)) return;
 
   const config = defaultAgentConfig();
   const tracker = new ActionTracker();
