@@ -25,3 +25,12 @@ bun run index.ts wakeup
 - `ai/` contains model configuration and client setup.
 
 Some interactive features use external providers and may require configuration. The commands above do not place any credentials in the repository. Keep tokens and API keys out of commits.
+
+## Check your local setup without network requests
+
+```sh
+bun run index.ts doctor
+bun run test
+```
+
+Doctor reports the runtime, whether the terminal is interactive, and whether provider variables are configured; it never displays their values or sends network requests. The test command uses Node 24's built-in test runner for dependency-free TypeScript checks. Provider calls, installation and interactive CLI flows need Bun and installed dependencies and are not covered by these offline checks.

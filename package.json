@@ -29,5 +29,8 @@
     "marked-terminal": "^7.3.0",
     "telegraf": "^4.16.3",
     "zod": "^4.4.3"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.ts"
   }
 }
