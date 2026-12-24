@@ -9,7 +9,7 @@ import { defaultAgentConfig } from "../agent/types.ts";
 import { renderTerminalMarkdown } from "../../tui/terminal-md.ts";
 import { runApprovalFlow } from "../agent/approval.ts";
 import { createWebTools } from "../plan/web-tools.ts";
-import { markdownFilename } from "./export.ts";
+import { markdownFilename, formatAskMarkdown } from "./export.ts";
 
 
 function createAskTools(executor: ToolExecutor) {
@@ -74,10 +74,6 @@ function createAskTools(executor: ToolExecutor) {
   };
 }
 
-function asMd(question: string, answer: string): string {
-  return `# Ask Mode\n\n## Question\n\n${question.trim()}\n\n## Answer\n\n${answer.trim()}\n`;
-}
-
 export async function runAskMode() {
   console.log(chalk.bold("\n❓ Ask Mode\n"));
 
@@ -125,7 +121,7 @@ export async function runAskMode() {
 
   if(isCancel(filename)) return;
 
-  executor.createFile(markdownFilename(filename), asMd(question, answer));
+  executor.createFile(markdownFilename(filename), formatAskMarkdown(question, answer));
   const ok = await runApprovalFlow(tracker);
   if(!ok) return executor.clearStaging();
 
