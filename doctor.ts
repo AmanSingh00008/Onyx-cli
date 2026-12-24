@@ -7,6 +7,8 @@ export function diagnosticSummary(input: {
   return [
     `Runtime: ${input.bunVersion ? `Bun ${input.bunVersion}` : 'Not running in Bun'}`,
     `Interactive terminal: ${input.stdinTTY && input.stdoutTTY ? 'yes' : 'no'}`,
+    `Standard input: ${input.stdinTTY ? 'terminal' : 'redirected or unavailable'}`,
+    `Standard output: ${input.stdoutTTY ? 'terminal' : 'redirected or unavailable'}`,
     `OPENROUTER_API_KEY: ${input.env.OPENROUTER_API_KEY?.trim() ? 'configured' : 'not configured'}`,
     `FIRECRAWL_API_KEY: ${input.env.FIRECRAWL_API_KEY?.trim() ? 'configured' : 'not configured (optional)'}`,
   ];
