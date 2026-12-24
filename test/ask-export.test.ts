@@ -8,3 +8,11 @@ test('rejects invisible formatting characters and device-name variants',()=>{for
 test('quotes each line of a question while retaining fenced answer code',()=>{
  assert.equal(formatAskMarkdown('  # heading\r\n\r\nnext','\n```js\n1+1\n```\n'), '# Ask Mode\n\n## Question\n\n> # heading\n> \n> next\n\n## Answer\n\n```js\n1+1\n```\n');
 });
+
+test('rejects filenames that exceed a portable byte budget',()=>{
+ assert.throws(()=>markdownFilename('漢'.repeat(80)+'.md'));
+ assert.equal(markdownFilename('漢'.repeat(70)+'.md'),'漢'.repeat(70)+'.md');
+});
+test('quotes CR-only line breaks so the question remains a blockquote',()=>{
+ assert.equal(formatAskMarkdown('one\rtwo','answer'),'# Ask Mode\n\n## Question\n\n> one\n> two\n\n## Answer\n\nanswer\n');
+});
