@@ -3,6 +3,7 @@ import chalk from 'chalk';
 import type { Plan, PlanStep } from './types.ts';
 import { renderTerminalMarkdown } from '../../tui/terminal-md.ts';
 import { describeStep } from './step-description.ts';
+import { resolvePlanSelection } from './resolve-selection.ts';
 
 
 const COMPLEXITY_COLOR: Record<NonNullable<PlanStep['complexity']>, string> = {
@@ -42,6 +43,5 @@ export async function selectSteps(plan: Plan): Promise<PlanStep[]> {
   });
 
   if (isCancel(picked)) return [];
-  const set = new Set<string>(picked);
-  return plan.steps.filter((s) => set.has(s.id));
+  return resolvePlanSelection(plan.steps, picked);
 }
