@@ -11,6 +11,7 @@ import { renderTerminalMarkdown } from "../../tui/terminal-md.ts";
 import { generatePlan } from "./planner.ts";
 import { printPlan, selectSteps } from "./selection.ts";
 import { stepPrompt } from "./step-prompt.ts";
+import { runSelectedSteps } from "./run-selected-steps.ts";
 import { confirmedExecution } from "./confirmation.ts";
 import { createWebTools } from "./web-tools.ts";
 
@@ -46,7 +47,7 @@ export async function runPlanMode(): Promise<void> {
     ...createWebTools(tracker)
   };
 
-  for (const step of selected) {
+  await runSelectedSteps(selected, async (step) => {
     console.log(chalk.bold(`\n🔧 ${step.title}\n`));
 
     const agent = new ToolLoopAgent({
@@ -55,11 +56,8 @@ export async function runPlanMode(): Promise<void> {
       tools
     });
 
-    const r = await agent.generate({prompt:stepPrompt(plan.goal , step)})
-
-    if(r.text) return console.log(renderTerminalMarkdown(r.text))
-
-  }
+    return agent.generate({prompt:stepPrompt(plan.goal , step)});
+  }, (output) => console.log(renderTerminalMarkdown(output)));
 
   const ok = await runApprovalFlow(tracker);
 
