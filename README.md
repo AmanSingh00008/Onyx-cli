@@ -17,6 +17,8 @@ Use `--help` to list the available commands. To open the interactive menu:
 bun run index.ts wakeup
 ```
 
+Wakeup needs an interactive input and output terminal. For scripts, redirects or pipes, use the non-interactive `doctor` or `--help` commands.
+
 ## Project layout
 
 - `index.ts` registers the commands.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 
 import { Command } from "commander";
-import { diagnosticSummary } from "./doctor.ts";
+import { diagnosticSummary, interactiveTerminal } from "./doctor.ts";
 
 const program = new Command();
 
@@ -16,6 +16,11 @@ program
   .command("wakeup")
   .description("Wake up the Onyx CLI")
   .action(async () => {
+    if (!interactiveTerminal(process.stdin.isTTY, process.stdout.isTTY)) {
+      console.error("The wakeup menu requires an interactive terminal. Run doctor to check your setup.");
+      process.exitCode = 1;
+      return;
+    }
     const { runwakeup } = await import("./tui/wakeup.ts");
     await runwakeup();
   });
