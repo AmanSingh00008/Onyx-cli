@@ -102,7 +102,11 @@ export async function runAskMode() {
   });
 
   const result = await agent.generate({ prompt: question.trim() });
-  const answer = result.text?.trim() || "(no answer)";
+  const answer = result.text?.trim();
+  if (!answer) {
+    console.log("\nNo answer was generated. Try asking again.\n");
+    return;
+  }
   console.log("\n" + renderTerminalMarkdown(answer) + "\n");
 
   const wantsSave = await confirm({
