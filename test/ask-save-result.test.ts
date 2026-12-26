@@ -17,8 +17,8 @@ const confirm=async()=>true;
 const defaultAgentConfig=()=>({tools:{}});
 class ActionTracker {}
 class ToolExecutor {
-  createFile(filename, content){events.push(['stage',filename,content])}
-  applyApprovedFromTracker(){events.push(['apply']); return {errors:saveErrors}}
+  createFile(filename, content){events.push(['stage',filename,content]); if(failure==='stage') throw Error('stage failed')}
+  applyApprovedFromTracker(){events.push(['apply']); if(failure==='apply')throw Error('apply failed'); return {errors:saveErrors}}
   clearStaging(){events.push(['clear'])}
 }
 const getAgentModel=()=>({});
@@ -28,17 +28,17 @@ const tool=x=>x;
 const schema={describe:()=>schema,optional:()=>schema,default:()=>schema};
 const z={object:()=>schema,string:()=>schema,boolean:()=>schema};
 class ToolLoopAgent {async generate(){return {text:'test answer'}}}
-const runApprovalFlow=async()=>{events.push(['review']);return approve};
+const runApprovalFlow=async()=>{events.push(['review']);if(failure==='review')throw Error('review failed');return approve};
 const markdownFilename=x=>x;
 const formatAskMarkdown=(q,a)=>q+' '+a;
 `;
 
-async function run(errors, approved) {
+async function run(errors, approved, failure = '') {
   // Each invocation has its own lexical stubs, without global console mutation.
-  const harness = 'export default async function(saveErrors,approve){const events=[];const logs=[];const console={log:x=>logs.push(x),error:x=>logs.push(x)};'+prelude+source.replace('export async function runAskMode()', 'async function runAskMode()')+';await runAskMode();return {events,logs};}';
+  const harness = 'export default async function(saveErrors,approve,failure){const events=[];const logs=[];const console={log:x=>logs.push(x),error:x=>logs.push(x)};'+prelude+source.replace('export async function runAskMode()', 'async function runAskMode()')+';let error;try {await runAskMode()}catch(e){error=e.message}return {events,logs,error};}';
   const js=stripTypeScriptTypes(harness, {mode:'strip'});
   const {default:entry}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
-  return entry(errors,approved);
+  return entry(errors,approved,failure);
 }
 
 test('reports a successful approved save and clears staging', async () => {
@@ -58,4 +58,21 @@ test('an unapproved save never applies changes', async () => {
   const {events,logs}=await run([],false);
   assert.deepEqual(events.map(x=>x[0]),['stage','review','clear']);
   assert.ok(!logs.some(x=>x.includes('Answer saved to')));
+});
+
+test('failed staging clears staging before returning to the menu', async () => {
+  const {events,logs,error}=await run([],true,'stage');
+  assert.equal(error,'stage failed');
+  assert.deepEqual(events.map(x=>x[0]),['stage','clear']);
+  assert.ok(!logs.some(x=>x.includes('Answer saved to')));
+});
+
+test('failed review or apply clears staging exactly once', async () => {
+  const review=await run([],true,'review');
+  assert.equal(review.error,'review failed');
+  assert.deepEqual(review.events.map(x=>x[0]),['stage','review','clear']);
+  const apply=await run([],true,'apply');
+  assert.equal(apply.error,'apply failed');
+  assert.deepEqual(apply.events.map(x=>x[0]),['stage','review','apply','clear']);
+  assert.ok(!apply.logs.some(x=>x.includes('Answer saved to')));
 });

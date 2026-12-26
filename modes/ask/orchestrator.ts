@@ -121,11 +121,12 @@ export async function runAskMode() {
 
   if(isCancel(filename)) return;
 
-  executor.createFile(markdownFilename(filename), formatAskMarkdown(question, answer));
-  const ok = await runApprovalFlow(tracker);
-  if(!ok) return executor.clearStaging();
-
+  // Staging and review can also throw; always discard temporary changes.
   try {
+    executor.createFile(markdownFilename(filename), formatAskMarkdown(question, answer));
+    const ok = await runApprovalFlow(tracker);
+    if (!ok) return;
+
     const { errors } = executor.applyApprovedFromTracker();
     if (errors.length) {
       console.error(chalk.red("\nAnswer could not be saved. Check the folder permissions or choose another filename.\n"));
