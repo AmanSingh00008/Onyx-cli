@@ -47,28 +47,31 @@ export async function runPlanMode(): Promise<void> {
     ...createWebTools(tracker)
   };
 
-  await runSelectedSteps(selected, async (step) => {
-    console.log(chalk.bold(`\n🔧 ${step.title}\n`));
+  try {
+    await runSelectedSteps(selected, async (step) => {
+      console.log(chalk.bold(`\n🔧 ${step.title}\n`));
 
-    const agent = new ToolLoopAgent({
-      model:getAgentModel(),
-      stopWhen:stepCountIs(30),
-      tools
-    });
+      const agent = new ToolLoopAgent({
+        model:getAgentModel(),
+        stopWhen:stepCountIs(30),
+        tools
+      });
 
-    return agent.generate({prompt:stepPrompt(plan.goal , step)});
-  }, (output) => console.log(renderTerminalMarkdown(output)));
+      return agent.generate({prompt:stepPrompt(plan.goal , step)});
+    }, (output) => console.log(renderTerminalMarkdown(output)));
 
-  const ok = await runApprovalFlow(tracker);
+    const ok = await runApprovalFlow(tracker);
 
-  if(!ok) return executor.clearStaging();
+    if (!ok) return;
 
-   const { errors } = executor.applyApprovedFromTracker();
-  if (errors.length) {
-    console.log(chalk.red('\nSome operations reported errors:\n'));
-    for (const e of errors) console.log(chalk.red(`  • ${e}`));
-  } else {
-    console.log(chalk.green('\n✓ Applied.\n'));
+    const { errors } = executor.applyApprovedFromTracker();
+    if (errors.length) {
+      console.log(chalk.red('\nSome operations reported errors:\n'));
+      for (const e of errors) console.log(chalk.red(`  • ${e}`));
+    } else {
+      console.log(chalk.green('\n✓ Applied.\n'));
+    }
+  } finally {
+    executor.clearStaging();
   }
-  executor.clearStaging();
 }
