@@ -125,6 +125,14 @@ export async function runAskMode() {
   const ok = await runApprovalFlow(tracker);
   if(!ok) return executor.clearStaging();
 
-  executor.applyApprovedFromTracker();
-  executor.clearStaging();
+  try {
+    const { errors } = executor.applyApprovedFromTracker();
+    if (errors.length) {
+      console.error(chalk.red("\nAnswer could not be saved. Check the folder permissions or choose another filename.\n"));
+    } else {
+      console.log(chalk.green("\nAnswer saved to " + markdownFilename(filename) + ".\n"));
+    }
+  } finally {
+    executor.clearStaging();
+  }
 }
