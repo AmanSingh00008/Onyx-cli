@@ -368,7 +368,7 @@ export class ToolExecutor {
     const all = [...this.tracker.getActions()];
 
     for (const a of all.filter(
-      (x) => x.type === "folder create" && x.status === "approved",
+      (x) => x.type === "folder_create" && x.status === "approved",
     )) {
       try {
         fs.mkdirSync(this.resolveSafe(a.path), { recursive: true });
