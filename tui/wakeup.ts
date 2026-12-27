@@ -34,13 +34,13 @@ export async function runwakeup(): Promise<void> {
 
     if (isCancel(mode) || mode === "exit") {
       console.log("Exiting...");
-      process.exit(0);
+      return;
     }
 
     if (mode === "cli") {
       await runcliMode();
     } else if (mode === "telegram") {
-      console.log("Telegram mode selected");
+      console.log("Telegram mode is not implemented yet. Choose CLI to continue.");
     }
   }
 }
