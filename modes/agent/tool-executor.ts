@@ -82,17 +82,28 @@ export class ToolExecutor {
   readFile(rel: string): string {
     this.assertNotExcluded(rel, "read_file");
     const abs = this.resolveSafe(rel);
-    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
-      throw new Error(`File not found: ${rel}`);
+    const key = this.norm(rel);
+    if (this.deleted.has(key)) throw new Error(`File not found: ${rel}`);
+
+    let text: string;
+    if (this.overlay.has(key)) {
+      text = this.overlay.get(key)!;
+      if (Buffer.byteLength(text, "utf8") > this.config.maxFileSizeToRead) {
+        throw new Error(`File too large: ${rel}`);
+      }
+    } else {
+      if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) {
+        throw new Error(`File not found: ${rel}`);
+      }
+      const st = fs.statSync(abs);
+      if (st.size > this.config.maxFileSizeToRead) {
+        throw new Error(`File too large: ${rel}`);
+      }
+      text = fs.readFileSync(abs, "utf8");
     }
-    const st = fs.statSync(abs);
-    if (st.size > this.config.maxFileSizeToRead) {
-      throw new Error(`File too large: ${rel}`);
-    }
-    const text = fs.readFileSync(abs, "utf8");
     this.tracker.log({
-      Actiontype: "code_analysis",
-      path: this.norm(rel),
+      type: "code_analysis",
+      path: key,
       details: { after: text, toolName: "read_file" },
       status: "executed",
     });
