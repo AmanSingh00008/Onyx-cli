@@ -29,6 +29,7 @@ const renderTerminalMarkdown = x => x;
 const getAgentModel = () => ({});
 const stepCountIs = () => ({});
 const stepPrompt = (goal,step) => step.title;
+const planStepLabel = step => step.title;
 const runSelectedSteps = async (steps,run,show) => { for(const step of steps){ const result=await run(step); if(result.text)show(result.text); } };
 class ToolLoopAgent {
   async generate({prompt}) { events.push('step:'+prompt); if(failure===prompt)throw Error('step failed'); return {text:prompt}; }

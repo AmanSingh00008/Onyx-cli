@@ -11,6 +11,7 @@ import { renderTerminalMarkdown } from "../../tui/terminal-md.ts";
 import { generatePlan } from "./planner.ts";
 import { printPlan, selectSteps } from "./selection.ts";
 import { stepPrompt } from "./step-prompt.ts";
+import { planStepLabel } from "./step-description.ts";
 import { runSelectedSteps } from "./run-selected-steps.ts";
 import { confirmedExecution } from "./confirmation.ts";
 import { createWebTools } from "./web-tools.ts";
@@ -49,7 +50,7 @@ export async function runPlanMode(): Promise<void> {
 
   try {
     await runSelectedSteps(selected, async (step) => {
-      console.log(chalk.bold(`\n🔧 ${step.title}\n`));
+      console.log(chalk.bold(`\n🔧 ${planStepLabel(step)}\n`));
 
       const agent = new ToolLoopAgent({
         model:getAgentModel(),

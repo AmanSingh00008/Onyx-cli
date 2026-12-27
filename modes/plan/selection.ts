@@ -2,7 +2,7 @@ import { multiselect, isCancel } from '@clack/prompts';
 import chalk from 'chalk';
 import type { Plan, PlanStep } from './types.ts';
 import { renderTerminalMarkdown } from '../../tui/terminal-md.ts';
-import { describeStep } from './step-description.ts';
+import { describeStep, planStepLabel } from './step-description.ts';
 import { resolvePlanSelection } from './resolve-selection.ts';
 
 
@@ -21,7 +21,7 @@ export function printPlan(plan: Plan): void {
   console.log(chalk.bold('\n📋 Generated Plan\n'));
   for (const [i, s] of plan.steps.entries()) {
     const tag = s.complexity ? `[${COMPLEXITY_COLOR[s.complexity]}]` : '';
-    console.log(`  ${chalk.cyan(`Step ${String(i + 1).padStart(2)}`)}. ${chalk.bold(s.title)} ${tag}`);
+    console.log(`  ${chalk.cyan(`Step ${String(i + 1).padStart(2)}`)}. ${chalk.bold(planStepLabel(s))} ${tag}`);
     for (const line of describeStep(s)) console.log(`           ${line}`);
   }
   console.log();
@@ -31,7 +31,7 @@ export function printPlan(plan: Plan): void {
 export async function selectSteps(plan: Plan): Promise<PlanStep[]> {
   const options = plan.steps.map((s) => ({
     value: s.id,
-    label: s.title,
+    label: planStepLabel(s),
     hint: s.complexity ?? '',
   }));
 
