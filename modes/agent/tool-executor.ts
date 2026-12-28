@@ -116,7 +116,7 @@ export class ToolExecutor {
     this.assertNotExcluded(rel, "create_file");
     const key = this.norm(rel);
     const abs = this.resolveSafe(rel);
-    if (fs.existsSync(abs) && !this.deleted.has(key)) {
+    if (this.overlay.has(key) || (fs.existsSync(abs) && !this.deleted.has(key))) {
       throw new Error(`create_file: already exists: ${rel}`);
     }
     this.deleted.delete(key);
