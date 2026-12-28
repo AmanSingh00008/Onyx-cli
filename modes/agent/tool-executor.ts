@@ -237,34 +237,32 @@ export class ToolExecutor {
     };
     const nameRe = regexFromGlob(globPattern.replace(/\\/g, "/"));
 
+    const matchFile = (full: string) => {
+      const relP = path
+        .relative(this.config.codebasePath, full)
+        .split(path.sep)
+        .join("/");
+      if (this.excluded(relP)) return;
+      if (!nameRe.test(relP) && !nameRe.test(path.basename(full))) return;
+      if (contentQuery) {
+        if (!isProbablyTextFile(full)) return;
+        const text = fs.readFileSync(full, "utf8");
+        if (!text.includes(contentQuery)) return;
+      }
+      results.push(relP);
+    };
+
     const walk = (dir: string) => {
       for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, ent.name);
-        const relP = path
-          .relative(this.config.codebasePath, full)
-          .split(path.sep)
-          .join("/");
-        if (this.excluded(relP)) continue;
+        if (this.excluded(path.relative(this.config.codebasePath, full))) continue;
         if (ent.isDirectory()) walk(full);
-        else if (nameRe.test(relP) || nameRe.test(ent.name)) {
-          if (contentQuery) {
-            if (!isProbablyTextFile(full)) continue;
-            const text = fs.readFileSync(full, "utf8");
-            if (!text.includes(contentQuery)) continue;
-          }
-          results.push(relP);
-        }
+        else matchFile(full);
       }
     };
 
     if (fs.statSync(rootAbs).isDirectory()) walk(rootAbs);
-    else {
-      const relP = path
-        .relative(this.config.codebasePath, rootAbs)
-        .split(path.sep)
-        .join("/");
-      results.push(relP);
-    }
+    else matchFile(rootAbs);
 
     const out = [...new Set(results)].sort().join("\n");
     this.tracker.log({
