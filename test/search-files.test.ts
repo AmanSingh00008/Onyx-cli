@@ -49,3 +49,34 @@ test('direct-file and directory queries have consistent filtering and avoid bina
   assert.deepEqual(reads,[file]);
   assert.equal(executor.searchFiles('photo.png','*.png'),'photo.png');
 });
+
+test('globstar matches root files as well as nested files',()=>{
+  const root=path.resolve('virtual-workspace');
+  const nested=path.join(root,'src');
+  const deeper=path.join(nested,'lib');
+  const files=[path.join(root,'root.ts'),path.join(nested,'index.ts'),path.join(deeper,'util.ts')];
+  const dirs=new Set([root,nested,deeper]);
+  const fs={
+    existsSync:target=>dirs.has(target)||files.includes(target),
+    statSync:target=>({isDirectory:()=>dirs.has(target)}),
+    readdirSync:dir=>[...dirs,...files].filter(p=>p!==dir&&path.dirname(p)===dir)
+      .map(p=>({name:path.basename(p),isDirectory:()=>dirs.has(p)}))
+  };
+  const Executor=createExecutor({fs,path});
+  const executor=new Executor({log:()=>{}},{codebasePath:root,excludePatterns:['.git'],tools:{}});
+  assert.equal(executor.searchFiles('.','**/*.ts'),['root.ts','src/index.ts','src/lib/util.ts'].join('\n'));
+  assert.equal(executor.searchFiles('.','src/**/*.ts'),['src/index.ts','src/lib/util.ts'].join('\n'));
+  assert.equal(executor.searchFiles('.','src/*.ts'),'src/index.ts');
+  assert.equal(executor.searchFiles('.','src?index.ts'),'(no matches)');
+});
+test('literal regex characters and wildcard marker text have no special meaning',()=>{
+  const root=path.resolve('virtual-workspace');
+  const files=['[draft].md','§§.md','not.md'].map(name=>path.join(root,name));
+  const fs={existsSync:target=>target===root||files.includes(target),
+    statSync:target=>({isDirectory:()=>target===root}),
+    readdirSync:()=>files.map(p=>({name:path.basename(p),isDirectory:()=>false}))};
+  const Executor=createExecutor({fs,path});
+  const executor=new Executor({log:()=>{}},{codebasePath:root,excludePatterns:[],tools:{}});
+  assert.equal(executor.searchFiles('.','[draft].md'),'[draft].md');
+  assert.equal(executor.searchFiles('.','§§.md'),'§§.md');
+});

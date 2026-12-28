@@ -226,14 +226,29 @@ export class ToolExecutor {
       throw new Error(`search_files: root not found: ${rootRel}`);
 
     const results: string[] = [];
-    const regexFromGlob = (g: string): RegExp => {
-      const escaped = g
-        .replace(/[.+^${}()|[\]\\]/g, "\\$&")
-        .replace(/\*\*/g, "§§")
-        .replace(/\*/g, "[^/\\\\]*")
-        .replace(/§§/g, ".*")
-        .replace(/\?/g, ".");
-      return new RegExp(`^${escaped}$`, "i");
+    // Globstar followed by "/" includes zero directories; "*" and "?" never
+    // cross a path separator. Escape literal characters as they are consumed.
+    const regexFromGlob = (glob: string): RegExp => {
+      let pattern = "";
+      for (let i = 0; i < glob.length; i++) {
+        const char = glob[i]!;
+        if (char === "*" && glob[i + 1] === "*") {
+          i++;
+          if (glob[i + 1] === "/") {
+            i++;
+            pattern += "(?:[^/]+/)*";
+          } else {
+            pattern += ".*";
+          }
+        } else if (char === "*") {
+          pattern += "[^/]*";
+        } else if (char === "?") {
+          pattern += "[^/]";
+        } else {
+          pattern += char.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+        }
+      }
+      return new RegExp("^" + pattern + "$", "i");
     };
     const nameRe = regexFromGlob(globPattern.replace(/\\/g, "/"));
 
