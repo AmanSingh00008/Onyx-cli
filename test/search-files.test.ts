@@ -103,3 +103,34 @@ test('content search skips oversized and nonregular entries but still matches th
   assert.deepEqual(reads,[path.join(root,'small.txt')]);
   assert.equal(executor.searchFiles('.','*.txt'),'large.txt\npipe.txt\nsmall.txt');
 });
+
+test('search reflects staged creations, edits and deletions without reading stale text',()=>{
+  const root=path.resolve('virtual-workspace');
+  const notes=path.join(root,'notes.md');
+  const gone=path.join(root,'gone.md');
+  const dir=path.join(root,'src');
+  const disk=new Map([[notes,'old text'],[gone,'hello gone']]);
+  const fs={
+    existsSync:target=>target===root||target===dir||disk.has(target),
+    statSync:target=>({isDirectory:()=>target===root||target===dir,isFile:()=>disk.has(target),size:Buffer.byteLength(disk.get(target)??'')}),
+    readdirSync:target=>target===root?[...disk.keys(),dir].map(p=>({name:path.basename(p),isDirectory:()=>p===dir})):[],
+    readFileSync:target=>disk.get(target)
+  };
+  const Executor=createExecutor({fs,path});
+  const executor=new Executor({log:()=>{}},{codebasePath:root,maxFileSizeToRead:30,excludePatterns:['.git'],tools:{allowFileCreation:true,allowFileModification:true}});
+  executor.modifyFile('notes.md','hello new');
+  executor.deleteFile('gone.md');
+  executor.createFile('src/new.md','hello staged');
+  executor.createFile('src/big.md','hello '+ 'x'.repeat(30));
+  executor.createFile('scratch/new.txt','hello virtual');
+  assert.equal(executor.searchFiles('scratch','*.txt','hello'),'scratch/new.txt');
+  assert.equal(executor.searchFiles('./','*.txt','hello'),'scratch/new.txt');
+  assert.equal(executor.searchFiles('.','*.md','hello'),'notes.md\nsrc/new.md');
+  assert.equal(executor.searchFiles('.','*.md','old text'),'(no matches)');
+  assert.equal(executor.searchFiles('src','*.md','hello'),'src/new.md');
+  assert.equal(executor.searchFiles('src/new.md','*.md','hello'),'src/new.md');
+  assert.equal(executor.searchFiles('gone.md','*'),'(no matches)');
+  assert.equal(executor.searchFiles('.','*.md'),'notes.md\nsrc/big.md\nsrc/new.md');
+  executor.clearStaging();
+  assert.equal(executor.searchFiles('.','*.md','hello'),'gone.md');
+});

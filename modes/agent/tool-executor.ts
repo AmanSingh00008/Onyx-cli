@@ -222,7 +222,11 @@ export class ToolExecutor {
   ): string {
     this.assertNotExcluded(rootRel, "search_files");
     const rootAbs = this.resolveSafe(rootRel);
-    if (!fs.existsSync(rootAbs))
+    const rootKey = path.relative(this.config.codebasePath, rootAbs).split(path.sep).join("/") || ".";
+    const directoryPrefix = rootKey === "." ? "" : `${rootKey}/`;
+    const onDisk = fs.existsSync(rootAbs);
+    const virtualDirectory = !onDisk && [...this.overlay.keys()].some(key => key.startsWith(directoryPrefix));
+    if (!onDisk && !virtualDirectory && !this.overlay.has(rootKey) && !this.deleted.has(rootKey))
       throw new Error(`search_files: root not found: ${rootRel}`);
 
     const results: string[] = [];
@@ -257,13 +261,19 @@ export class ToolExecutor {
         .relative(this.config.codebasePath, full)
         .split(path.sep)
         .join("/");
-      if (this.excluded(relP)) return;
+      if (this.excluded(relP) || this.deleted.has(relP)) return;
       if (!nameRe.test(relP) && !nameRe.test(path.basename(full))) return;
       if (contentQuery) {
         if (!isProbablyTextFile(full)) return;
-        const stat = fs.statSync(full);
-        if (!stat.isFile() || stat.size > this.config.maxFileSizeToRead) return;
-        const text = fs.readFileSync(full, "utf8");
+        let text: string;
+        if (this.overlay.has(relP)) {
+          text = this.overlay.get(relP)!;
+          if (Buffer.byteLength(text, "utf8") > this.config.maxFileSizeToRead) return;
+        } else {
+          const stat = fs.statSync(full);
+          if (!stat.isFile() || stat.size > this.config.maxFileSizeToRead) return;
+          text = fs.readFileSync(full, "utf8");
+        }
         if (!text.includes(contentQuery)) return;
       }
       results.push(relP);
@@ -278,8 +288,15 @@ export class ToolExecutor {
       }
     };
 
-    if (fs.statSync(rootAbs).isDirectory()) walk(rootAbs);
-    else matchFile(rootAbs);
+    if (virtualDirectory || (onDisk && fs.statSync(rootAbs).isDirectory())) {
+      if (onDisk) walk(rootAbs);
+      // Include staged files below this directory, even before they exist on disk.
+      for (const key of this.overlay.keys()) {
+        if (key.startsWith(directoryPrefix)) matchFile(this.resolveSafe(key));
+      }
+    } else {
+      matchFile(rootAbs);
+    }
 
     const out = [...new Set(results)].sort().join("\n");
     this.tracker.log({
