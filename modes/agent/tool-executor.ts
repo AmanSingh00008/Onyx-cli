@@ -183,8 +183,8 @@ export class ToolExecutor {
     return `Staged folder: ${key}`;
   }
 
-  listFiles(rel: string, recursive: boolean): string {
-    this.assertNotExcluded(rel, "list_files");
+  private collectEffectiveEntries(rel: string, recursive: boolean, operation: string): { rootKey: string; lines: Set<string> } {
+    this.assertNotExcluded(rel, operation);
     const abs = this.resolveSafe(rel);
     const rootKey = this.norm(path.relative(this.config.codebasePath, abs));
     const directoryPrefix = rootKey === "." ? "" : rootKey + "/";
@@ -193,7 +193,7 @@ export class ToolExecutor {
     const stagedDirectory = this.stagedFolders.has(rootKey) ||
       [...this.overlay.keys(), ...this.stagedFolders].some(key => key.startsWith(directoryPrefix) && key !== rootKey);
     if (this.deleted.has(rootKey) || (!onDisk && !this.overlay.has(rootKey) && !stagedDirectory)) {
-      throw new Error(`list_files: not found: ${rel}`);
+      throw new Error(`${operation}: not found: ${rel}`);
     }
 
     const lines = new Set<string>();
@@ -232,6 +232,11 @@ export class ToolExecutor {
       for (const key of this.stagedFolders) addStaged(key, true);
     }
 
+    return { rootKey, lines };
+  }
+
+  listFiles(rel: string, recursive: boolean): string {
+    const { rootKey, lines } = this.collectEffectiveEntries(rel, recursive, "list_files");
     const out = [...lines].sort().join("\n");
     this.tracker.log({
       type: "code_analysis",
@@ -336,32 +341,19 @@ export class ToolExecutor {
   }
 
   analyzeCodebase(rootRel: string): string {
-    const rootAbs = this.resolveSafe(rootRel);
-    if (!fs.existsSync(rootAbs))
-      throw new Error(`analyze_codebase: not found: ${rootRel}`);
-
+    const { rootKey, lines } = this.collectEffectiveEntries(rootRel, true, "analyze_codebase");
+    // Count the effective path set directly, not the rendered list: filenames
+    // can contain newlines. The requested root itself is not a subdirectory.
     let files = 0;
     let dirs = 0;
-    const walk = (dir: string) => {
-      for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-        const full = path.join(dir, ent.name);
-        const relP = path.relative(this.config.codebasePath, full);
-        if (this.excluded(relP)) continue;
-        if (ent.isDirectory()) {
-          dirs++;
-          walk(full);
-        } else {
-          files++;
-        }
-      }
-    };
-    if (fs.statSync(rootAbs).isDirectory()) walk(rootAbs);
-    else files = 1;
-
+    for (const entry of lines) {
+      if (entry.endsWith("/")) dirs++;
+      else files++;
+    }
     const summary = `Files: ${files} | Directories: ${dirs}`;
     this.tracker.log({
-      Actiontype: "code_analysis",
-      path: this.norm(rootRel),
+      type: "code_analysis",
+      path: rootKey,
       details: { after: summary, toolName: "analyze_codebase" },
       status: "executed",
     });

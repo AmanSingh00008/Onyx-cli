@@ -76,7 +76,7 @@ export function createAgentTools(executor: ToolExecutor) {
 
     analyze_codebase: tool({
       description:
-        "Summarize structure: file counts, size, extensions. Read-only.",
+        "Summarize file and subdirectory counts, including pending edits. Read-only.",
       inputSchema: z.object({
         path: z.string().default("."),
       }),

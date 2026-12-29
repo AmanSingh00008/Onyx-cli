@@ -77,3 +77,22 @@ test('create-then-delete disappears; deleted-then-recreate is visible and exclus
   assert.throws(()=>executor.listFiles('../outside',true),/escapes workspace/);
   assert.equal(actions.find(a=>a.details.toolName==='list_files').type,'code_analysis');
 });
+
+test('codebase analysis counts effective files and folders including staged-only paths',()=>{
+  const {executor,actions}=setup();
+  executor.deleteFile('src/gone.ts');
+  executor.createFile('src/new.ts','draft');
+  executor.createFile('virtual/sub/new.txt','draft');
+  executor.createFolder('empty/nested');
+  assert.equal(executor.analyzeCodebase('.'),'Files: 3 | Directories: 5');
+  assert.equal(executor.analyzeCodebase('virtual'),'Files: 1 | Directories: 1');
+  assert.equal(executor.analyzeCodebase('empty/nested'),'Files: 0 | Directories: 0');
+  assert.equal(executor.analyzeCodebase('src/new.ts'),'Files: 1 | Directories: 0');
+  assert.throws(()=>executor.analyzeCodebase('src/gone.ts'),/not found/);
+  assert.throws(()=>executor.analyzeCodebase('.git'),/excluded/);
+  assert.equal(actions.filter(a=>a.details.toolName==='list_files').length,0);
+  assert.equal(actions.filter(a=>a.details.toolName==='analyze_codebase').length,4);
+  assert.equal(actions.find(a=>a.details.toolName==='analyze_codebase').type,'code_analysis');
+  executor.clearStaging();
+  assert.equal(executor.analyzeCodebase('.'),'Files: 2 | Directories: 1');
+});
