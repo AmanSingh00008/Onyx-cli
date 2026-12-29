@@ -23,12 +23,12 @@ function setup() {
   const reads:string[]=[];
   const fs={
     existsSync:target=>target===root||disk.has(target),
-    statSync:target=>({isDirectory:()=>target===root}),
+    statSync:target=>({isDirectory:()=>target===root,isFile:()=>disk.has(target),size:Buffer.byteLength(disk.get(target) ?? "")}),
     readdirSync:()=>[...disk.keys()].map(key=>({name:path.basename(key),isDirectory:()=>false})),
     readFileSync:target=>{reads.push(target); return disk.get(target);}
   };
   const Executor=createExecutor({fs,path});
-  const executor=new Executor({log:()=>{}},{codebasePath:root,excludePatterns:['.git'],tools:{}});
+  const executor=new Executor({log:()=>{}},{codebasePath:root,maxFileSizeToRead:1024,excludePatterns:['.git'],tools:{}});
   return {executor,reads,file,binary};
 }
 
@@ -79,4 +79,27 @@ test('literal regex characters and wildcard marker text have no special meaning'
   const executor=new Executor({log:()=>{}},{codebasePath:root,excludePatterns:[],tools:{}});
   assert.equal(executor.searchFiles('.','[draft].md'),'[draft].md');
   assert.equal(executor.searchFiles('.','§§.md'),'§§.md');
+});
+
+test('content search skips oversized and nonregular entries but still matches their names',()=>{
+  const root=path.resolve('virtual-workspace');
+  const files=new Map([
+    [path.join(root,'small.txt'),{size:5,isFile:true}],
+    [path.join(root,'large.txt'),{size:100,isFile:true}],
+    [path.join(root,'pipe.txt'),{size:0,isFile:false}],
+  ]);
+  const reads:string[]=[];
+  const fs={
+    existsSync:target=>target===root||files.has(target),
+    statSync:target=>({isDirectory:()=>target===root,isFile:()=>files.get(target)?.isFile??false,size:files.get(target)?.size??0}),
+    readdirSync:()=>[...files.keys()].map(p=>({name:path.basename(p),isDirectory:()=>false})),
+    readFileSync:target=>{reads.push(target);return 'hello';}
+  };
+  const Executor=createExecutor({fs,path});
+  const executor=new Executor({log:()=>{}},{codebasePath:root,maxFileSizeToRead:5,excludePatterns:[],tools:{}});
+  assert.equal(executor.searchFiles('.','*.txt','hello'),'small.txt');
+  assert.equal(executor.searchFiles('large.txt','*.txt','hello'),'(no matches)');
+  assert.equal(executor.searchFiles('pipe.txt','*.txt','hello'),'(no matches)');
+  assert.deepEqual(reads,[path.join(root,'small.txt')]);
+  assert.equal(executor.searchFiles('.','*.txt'),'large.txt\npipe.txt\nsmall.txt');
 });

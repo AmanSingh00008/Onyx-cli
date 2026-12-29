@@ -261,6 +261,8 @@ export class ToolExecutor {
       if (!nameRe.test(relP) && !nameRe.test(path.basename(full))) return;
       if (contentQuery) {
         if (!isProbablyTextFile(full)) return;
+        const stat = fs.statSync(full);
+        if (!stat.isFile() || stat.size > this.config.maxFileSizeToRead) return;
         const text = fs.readFileSync(full, "utf8");
         if (!text.includes(contentQuery)) return;
       }
