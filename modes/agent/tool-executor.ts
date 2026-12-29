@@ -31,6 +31,7 @@ function isProbablyTextFile(filePath: string): boolean {
 export class ToolExecutor {
   private overlay = new Map<string, string>();
   private deleted = new Set<string>();
+  private stagedFolders = new Set<string>();
   private readonly norm = (rel: string) =>
     path.posix.normalize(rel.split(path.sep).join("/")).replace(/^\.\//, "");
 
@@ -171,7 +172,8 @@ export class ToolExecutor {
     if (!this.config.tools.allowFolderCreation)
       throw new Error("Folder creation disabled");
     this.assertNotExcluded(rel, "create_folder");
-    const key = this.norm(rel);
+    const key = this.norm(path.relative(this.config.codebasePath, this.resolveSafe(rel)));
+    this.stagedFolders.add(key);
     this.tracker.log({
       type: "folder_create",
       path: key,
@@ -184,32 +186,57 @@ export class ToolExecutor {
   listFiles(rel: string, recursive: boolean): string {
     this.assertNotExcluded(rel, "list_files");
     const abs = this.resolveSafe(rel);
-    if (!fs.existsSync(abs)) throw new Error(`list_files: not found: ${rel}`);
+    const rootKey = this.norm(path.relative(this.config.codebasePath, abs));
+    const directoryPrefix = rootKey === "." ? "" : rootKey + "/";
+    const onDisk = fs.existsSync(abs);
+    const isDiskDirectory = onDisk && fs.statSync(abs).isDirectory();
+    const stagedDirectory = this.stagedFolders.has(rootKey) ||
+      [...this.overlay.keys(), ...this.stagedFolders].some(key => key.startsWith(directoryPrefix) && key !== rootKey);
+    if (this.deleted.has(rootKey) || (!onDisk && !this.overlay.has(rootKey) && !stagedDirectory)) {
+      throw new Error(`list_files: not found: ${rel}`);
+    }
 
-    const lines: string[] = [];
-    const walk = (dir: string, prefix: string) => {
-      const entries = fs.readdirSync(dir, { withFileTypes: true });
-      for (const ent of entries) {
-        const full = path.join(dir, ent.name);
-        const relP = path.relative(this.config.codebasePath, full);
-        if (this.excluded(relP)) continue;
-        if (ent.isDirectory()) {
-          lines.push(`${prefix}${ent.name}/`);
-          if (recursive) walk(full, `${prefix}${ent.name}/`);
-        } else {
-          lines.push(`${prefix}${ent.name}`);
+    const lines = new Set<string>();
+    if (this.overlay.has(rootKey) || (onDisk && !isDiskDirectory)) {
+      lines.add(rootKey);
+    } else {
+      const walk = (dir: string, prefix: string) => {
+        for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+          const full = path.join(dir, ent.name);
+          const key = this.norm(path.relative(this.config.codebasePath, full));
+          if (this.excluded(key) || this.deleted.has(key)) continue;
+          const name = prefix + ent.name;
+          if (ent.isDirectory()) {
+            lines.add(name + "/");
+            if (recursive) walk(full, name + "/");
+          } else {
+            lines.add(name);
+          }
         }
-      }
-    };
+      };
+      if (isDiskDirectory) walk(abs, "");
 
-    if (fs.statSync(abs).isDirectory()) walk(abs, "");
-    else lines.push(path.relative(this.config.codebasePath, abs));
+      // Surface pending file and folder paths without writing to disk. Add
+      // their implicit parent directories, but only to the requested depth.
+      const addStaged = (key: string, isDirectory: boolean) => {
+        if (key === rootKey || !key.startsWith(directoryPrefix) || this.excluded(key) ||
+            this.deleted.has(key)) return;
+        const parts = key.slice(directoryPrefix.length).split("/");
+        for (let i = 0; i < parts.length; i++) {
+          const isFolder = i < parts.length - 1 || isDirectory;
+          lines.add(parts.slice(0, i + 1).join("/") + (isFolder ? "/" : ""));
+          if (!recursive) break;
+        }
+      };
+      for (const key of this.overlay.keys()) addStaged(key, false);
+      for (const key of this.stagedFolders) addStaged(key, true);
+    }
 
-    const out = lines.sort().join("\n");
+    const out = [...lines].sort().join("\n");
     this.tracker.log({
       type: "code_analysis",
-      path: this.norm(rel),
-      details: { after: out, toolName: "list_files" },
+      path: rootKey,
+      details: { after: out || "(empty)", toolName: "list_files" },
       status: "executed",
     });
     return out || "(empty)";
@@ -468,5 +495,7 @@ export class ToolExecutor {
   clearStaging(): void {
     this.overlay.clear();
     this.deleted.clear();
+    this.stagedFolders.clear();
   }
 }
+
