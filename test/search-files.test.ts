@@ -134,3 +134,27 @@ test('search reflects staged creations, edits and deletions without reading stal
   executor.clearStaging();
   assert.equal(executor.searchFiles('.','*.md','hello'),'gone.md');
 });
+
+test('empty staged folders and their implicit parent paths are searchable before approval',()=>{
+  const root=path.resolve('virtual-workspace');
+  const reads:string[]=[];
+  const fs={
+    existsSync:target=>target===root,
+    statSync:target=>({isDirectory:()=>target===root,isFile:()=>false}),
+    readdirSync:()=>[],
+    readFileSync:target=>{reads.push(target);throw Error('Unexpected read');}
+  };
+  const Executor=createExecutor({fs,path});
+  const executor=new Executor({log:()=>{}},{codebasePath:root,maxFileSizeToRead:1024,excludePatterns:['.git'],
+    tools:{allowFolderCreation:true,allowFileCreation:true}});
+  assert.throws(()=>executor.searchFiles('draft','*.md'),/root not found/);
+  executor.createFolder('draft/review');
+  assert.equal(executor.searchFiles('draft','*.md'),'(no matches)');
+  assert.equal(executor.searchFiles('draft/review','*','hello'),'(no matches)');
+  executor.createFile('draft/review/notes.md','hello staged');
+  assert.equal(executor.searchFiles('draft','*.md','hello'),'draft/review/notes.md');
+  assert.equal(executor.searchFiles('draft/review','*.md'),'draft/review/notes.md');
+  assert.deepEqual(reads,[]);
+  executor.clearStaging();
+  assert.throws(()=>executor.searchFiles('draft','*.md'),/root not found/);
+});

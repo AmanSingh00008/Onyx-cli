@@ -257,7 +257,10 @@ export class ToolExecutor {
     const rootKey = path.relative(this.config.codebasePath, rootAbs).split(path.sep).join("/") || ".";
     const directoryPrefix = rootKey === "." ? "" : `${rootKey}/`;
     const onDisk = fs.existsSync(rootAbs);
-    const virtualDirectory = !onDisk && [...this.overlay.keys()].some(key => key.startsWith(directoryPrefix));
+    // Explicitly staged folders, including empty ones, are searchable before
+    // approval. This mirrors the effective directory view used by list_files.
+    const virtualDirectory = !onDisk && (this.stagedFolders.has(rootKey) ||
+      [...this.overlay.keys(), ...this.stagedFolders].some(key => key.startsWith(directoryPrefix)));
     if (!onDisk && !virtualDirectory && !this.overlay.has(rootKey) && !this.deleted.has(rootKey))
       throw new Error(`search_files: root not found: ${rootRel}`);
 
